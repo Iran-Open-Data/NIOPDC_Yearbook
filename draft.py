@@ -97,6 +97,18 @@ def _(pdf_text_df, pl):
 
 
 @app.cell
+def _(pl, province_indices):
+    (
+        province_indices
+        .select(pl.all().repeat_by(10).explode())
+        .with_columns(pl.col("Index").add(pl.col("Index").cum_count().over("Province")).sub(1))
+        .unique("Index", keep="last", maintain_order=True)
+        .write_csv("Provincial_Index.csv")
+    )
+    return
+
+
+@app.cell
 def _(pdf, pl, province_indices):
     tables = []
     settings = {
@@ -112,8 +124,8 @@ def _(pdf, pl, province_indices):
 
 
 @app.cell
-def _(mo, pdf_text):
-    page_number = mo.ui.number(start=0, stop=len(pdf_text), value=0)
+def _(mo, pdf):
+    page_number = mo.ui.number(start=0, stop=len(pdf.pages)-1, value=0)
     return (page_number,)
 
 
@@ -174,18 +186,6 @@ def _(CroppedPage, search_pattern):
         location += 5
         return location
     return (get_table_bottom,)
-
-
-@app.cell
-def _(pl, province_indices):
-    (
-        province_indices
-        .select(pl.all().repeat_by(10).explode())
-        .with_columns(pl.col("Index").add(pl.col("Index").cum_count().over("Province")).sub(1))
-        .unique("Index", keep="last", maintain_order=True)
-        .write_csv("Provincial_Index.csv")
-    )
-    return
 
 
 @app.cell
@@ -278,7 +278,7 @@ def _(
         "horizontal_strategy": "lines",
         # "explicit_vertical_lines": [50, int(pdf.pages[page_number.value].width-50)],
         "snap_x_tolerance": 20,
-        "snap_y_tolerance": 6.5,
+        # "snap_y_tolerance": 6.5,
         # "edge_min_length": 60,
         "edge_min_length_prefilter": 50,
         # "edge_min_length_prefilter": 100,
@@ -363,12 +363,6 @@ def _(
 def _(save_button, save_data):
     if save_button.value:
         save_data()
-    return
-
-
-@app.cell
-def _():
-    "میزان مصرف و ارزش"
     return
 
 

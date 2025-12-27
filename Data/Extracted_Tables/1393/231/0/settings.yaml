@@ -1,0 +1,8 @@
+table_settings:
+  vertical_strategy: lines
+  horizontal_strategy: lines
+  explicit_horizontal_lines:
+    - 163
+  snap_x_tolerance: 20
+  snap_y_tolerance: 6.5
+  intersection_tolerance: 20
