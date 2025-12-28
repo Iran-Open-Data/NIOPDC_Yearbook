@@ -27,11 +27,17 @@ def search_pattern(page: Page, pattern: str) -> list[dict]:
     char_list.reverse()
     output_pattern = ""
     for character in char_list:
-        output_pattern += character + "ـ*"
+        if character not in "() []":
+            output_pattern += (character + "ـ*")
+        else:
+            output_pattern += character
     output_pattern = output_pattern.translate(str.maketrans({
         "ی": "[ی|ي]",
         "ي": "[ی|ي]",
+        "(": ")",
+        ")": "(",
     }))
+    print(output_pattern)
     results = page.get_textmap().search(output_pattern)
     return results
 
@@ -58,14 +64,17 @@ def _(page_number, pdf):
 
 @app.function
 def get_table_top(page_piece: CroppedPage) -> float:
-    PATTERN = "ميليون"
+    # PATTERN = "ميليون"
+    # PATTERN = "هزار"
+    PATTERN = "(" + "ﻫﺰﺍﺭ|هزار " + ")"
     location = search_pattern(page_piece, PATTERN)[0]["bottom"]
     return location
 
 
 @app.function
 def get_table_bottom(page_piece: CroppedPage) -> float:
-    PATTERN = "جمع"
+    # PATTERN = "جمع"
+    PATTERN = "(" + "ﺟﻤﻊ|ﺟﻤﻤﻊ" + "|" + "جمع" + ")"
     location = search_pattern(page_piece, PATTERN)[0]["bottom"]
     location += 5
     return location
@@ -104,7 +113,8 @@ def _(
 
 @app.cell
 def _():
-    year = mo.ui.dropdown([1399, 1397, 1395, 1394, 1393], value=1399, label="Year")
+    years_list = [1399, 1397, 1395, 1394, 1393, 1387, 1385, 1384]
+    year = mo.ui.dropdown(years_list, value=1399, label="Year")
     return (year,)
 
 
@@ -122,7 +132,7 @@ def _(pdf):
 
 @app.cell
 def _(page_number, pdf):
-    TITLE_PATTERN = "میزان مصرف و ارزش"
+    TITLE_PATTERN = "(" + "ﻣﻴﺰﺍﻥ ﻣﺼﺮﻑ ﻭ" + "|" + "میزان مصرف و" + ")"
     title_positions = search_pattern(pdf.pages[page_number.value], TITLE_PATTERN)
     return (title_positions,)
 
@@ -168,12 +178,12 @@ def _(top):
     table_settings = {
         "vertical_strategy": "lines",
         "horizontal_strategy": "lines",
-        "explicit_horizontal_lines": [int(top+7)],
-        # "explicit_vertical_lines": [50, int(pdf.pages[page_number.value].width-50)],
-        "snap_x_tolerance": 20,
-        "snap_y_tolerance": 6.5,
-        # "edge_min_length": 60,
-        "edge_min_length_prefilter": 50,
+        "explicit_horizontal_lines": [int(top+3)],
+        # "explicit_vertical_lines": [50, int(pdf.pages[page_number.value].width-55)],
+        "snap_x_tolerance": 10,
+        # "snap_y_tolerance": 6.5,
+        "edge_min_length": 45,
+        "edge_min_length_prefilter": 10,
         # "edge_min_length_prefilter": 100,
         "intersection_tolerance": 20,
     }
@@ -217,7 +227,7 @@ def _(has_table, index, page_number, pdf, title_positions):
                 )
             )
         )
-    
+
         top = get_table_top(page_piece)
         bottom = get_table_bottom(page_piece)
     else:
@@ -227,8 +237,8 @@ def _(has_table, index, page_number, pdf, title_positions):
 
 
 @app.cell
-def _(bottom, has_table, page_number, page_piece, pdf, table_settings, top):
-    if has_table:
+def _(bottom, page_number, page_piece, pdf, table_settings, top):
+    try:
         image = (
             page_piece
             .crop(
@@ -242,14 +252,15 @@ def _(bottom, has_table, page_number, page_piece, pdf, table_settings, top):
             .to_image(resolution=144)
             .debug_tablefinder(table_settings)
         )
-    else:
+    except Exception as e:
+        print(e)
         image = None
     return (image,)
 
 
 @app.cell
-def _(bottom, has_table, page_number, page_piece, pdf, table_settings, top):
-    if has_table:
+def _(bottom, page_number, page_piece, pdf, table_settings, top):
+    try:
         table_content = (
             page_piece
             .crop(
@@ -262,7 +273,7 @@ def _(bottom, has_table, page_number, page_piece, pdf, table_settings, top):
             )
             .extract_table(table_settings)
         )
-    
+
         columns = [
             "نام ناحیه",
             "مصرف سال قبل",
@@ -271,15 +282,17 @@ def _(bottom, has_table, page_number, page_piece, pdf, table_settings, top):
             "ارزش دلاری (هزار دلار)",
             "ارزش ریالی (میلیون ریال)",
         ]
-    
+
         df = pd.DataFrame(table_content).replace("", None)
         df = df.map(lambda x: None if x is None else get_display(x))
         df = df.loc[:, reversed(df.columns)]
         df = df.dropna(axis="index", thresh=3)
+        df = df.dropna(axis="columns", how="all")
         df.columns = columns
         df.loc[:, df.columns[-1]] = df[df.columns[-1]].str.replace("ميليون ريال", "")
         df.loc[:, df.columns[-2]] = df[df.columns[-2]].str.replace("هزار دالر", "")
-    else:
+    except Exception as e:
+        print(e)
         df = None
     return (df,)
 
@@ -303,6 +316,22 @@ def _(df):
         check_df.columns = ["Area", "Previous_Year", "Report_Year", "Growth", "Dollar_Value", "Rial_Value"]
         for col in ["Previous_Year", "Report_Year", "Dollar_Value", "Rial_Value"]:
             if check_dividers(check_df[col]):
+                checks.append("✅")
+                try:
+                    check_df[col] = check_df[col].str.replace("[،, ]", "", regex=True).replace("-", "0").astype(float)
+                except Exception as e:
+                    print(e)
+                    checks.append("❌")
+                    checks.append("❌")
+                    continue
+            else:
+                checks.append("❌")
+                checks.append("❌")
+                checks.append("❌")
+                continue
+            if check_df[col].iloc[-1] == 0:
+                checks.append("✅")
+            elif abs(check_df[col].iloc[:-1].sum() / check_df[col].iloc[-1] - 1) < 1e4:
                 checks.append("✅")
             else:
                 checks.append("❌")

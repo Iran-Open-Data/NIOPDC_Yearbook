@@ -18,7 +18,7 @@ def _():
     import pdfplumber
     from ruamel.yaml import YAML
 
-    YEAR = "1393"
+    YEAR = "1389"
 
     pdf = pdfplumber.open(rf"Data\PDF\{YEAR}.pdf")
 
@@ -28,12 +28,22 @@ def _():
     config = dotenv_values()
     # Only run this block for Gemini Developer API
     client = genai.Client(api_key=config["GEMINI_API_KEY"])
-    return Path, YEAR, client, datetime, io, mo, pdf, types
+    return Path, YEAR, client, datetime, io, mo, pdf, types, yaml
 
 
 @app.cell
-def _():
-    # client.files.upload()
+def _(client):
+    print("List of models that support generateContent:\n")
+    for m in client.models.list():
+        for action in m.supported_actions:
+            if action == "generateContent":
+                print(m.name)
+
+    print("List of models that support embedContent:\n")
+    for m in client.models.list():
+        for action in m.supported_actions:
+            if action == "embedContent":
+                print(m.name)
     return
 
 
@@ -73,9 +83,9 @@ def _(client, image_buffer, types):
 
       - Column 1: Name of Area (نام ناحیه)
 
-      - Column 2: Consumption 1000L/Year - Year 92 (۹۲)
+      - Column 2: Consumption 1000L/Year - Previous Year
 
-      - Column 3: Consumption 1000L/Year - Year 93 (۹۳)
+      - Column 3: Consumption 1000L/Year - Report Year
 
       - Column 4: Growth Percentage (رشد مصرف)
 
@@ -88,7 +98,7 @@ def _(client, image_buffer, types):
     ```yaml
     - title: "Title of the first table"
       data: |
-        "نام ناحیه","۹۲","۹۳","رشد مصرف","ارزش دلاری","ارزش ریالی"
+        "نام ناحیه","سال گذشته","سال گزارش","رشد مصرف","ارزش دلاری","ارزش ریالی"
         "تبریز","549,880","545,048","-0.9","428,029","8,669,206"
         ...
     - title: "Title of the second table"
@@ -106,7 +116,10 @@ def _(client, image_buffer, types):
     def get_data(event):
         global data
         response = client.models.generate_content(
-            model="gemini-2.5-flash",
+            # model="gemini-2.5-flash",
+            # model="gemini-flash-lite-latest",
+            model="gemini-3-flash-preview",
+            # model="gemma-3-27b-it",
             contents=[
                 types.Part.from_bytes(
                     data=image_buffer.getvalue(),
@@ -132,7 +145,7 @@ def _(Path, YEAR, data, datetime, page_number):
     def save_data(event) -> None:
         global data
 
-        path = Path(rf"Data/Extracted_Tables/{YEAR}/{page_number.value}/1")
+        path = Path(rf"Data/Extracted_Tables/{YEAR}/{page_number.value}/responses")
         path.mkdir(parents=True, exist_ok=True)
         date_str = datetime.datetime.now().strftime(r"%Y%m%d%H%M%S")
 
@@ -164,6 +177,35 @@ def _(data, image_buffer, mo, page_number, request_button, save_button):
             heights=(1, 5),
         )
     ])
+    return
+
+
+@app.cell
+def _(Path, YEAR, yaml):
+    for p in Path(rf"Data\Extracted_Tables\{YEAR}").iterdir():
+        if not p.stem.isdigit():
+            continue
+        response = sorted(list(p.joinpath("responses").iterdir()))[-1]
+        content = yaml.load(response)
+        for i, t in enumerate(content):
+            directory = p.joinpath(str(i))
+            directory.mkdir(exist_ok=True)
+            with directory.joinpath("settings.yaml").open(mode="w", encoding="utf-8") as setting_file:
+                yaml.dump(
+                    {
+                        "table_settings": "manual"
+                    },
+                    setting_file,
+                )
+            with directory.joinpath("metadata.yaml").open(mode="w", encoding="utf-8") as metadata_file:
+                yaml.dump(
+                    {
+                        "title": t["title"]
+                    },
+                    metadata_file,
+                )
+            with directory.joinpath("table.csv").open(mode="w", encoding="utf-8") as table_file:
+                table_file.write(t["data"])
     return
 
 

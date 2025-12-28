@@ -1,0 +1,9 @@
+table_settings:
+  vertical_strategy: lines
+  horizontal_strategy: lines
+  explicit_horizontal_lines:
+    - 160
+  snap_x_tolerance: 10
+  edge_min_length: 45
+  edge_min_length_prefilter: 10
+  intersection_tolerance: 20

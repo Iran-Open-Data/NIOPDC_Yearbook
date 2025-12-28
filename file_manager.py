@@ -45,7 +45,7 @@ def _(yaml):
     with open("links.yaml", encoding="utf8") as yaml_file:
         links = yaml.load(yaml_file)
 
-    year = 1390
+    year = 1391
     links[year]["download_urls"]["niordc"]
     return links, year
 

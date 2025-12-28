@@ -30,7 +30,7 @@ def _(YAML):
 
 @app.cell
 def _():
-    YEAR = "1393"
+    YEAR = "1384"
     return (YEAR,)
 
 
@@ -100,6 +100,13 @@ def _(Path, YEAR, pl, province_indices):
         .unique("Page", keep="last", maintain_order=True)
         .write_csv(index_path.joinpath("Provincial_Index.csv"))
     )
+    return
+
+
+@app.cell
+def _():
+    for page_ in range(123, 230):
+        print(page_)
     return
 
 

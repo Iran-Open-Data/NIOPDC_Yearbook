@@ -7,8 +7,12 @@ requires-python = ">=3.14"
 dependencies = [
     "arabic-reshaper>=3.0.0",
     "bs4>=0.0.2",
+    "cuda-python[all]~=13.0",
+    "easyocr>=1.7.2",
+    "google-cloud>=0.34.0",
+    "google-cloud-language>=2.18.0",
+    "google-cloud-vision>=3.11.0",
     "google-genai>=1.56.0",
-    "img2table>=1.4.2",
     "marimo[recommended]>=0.18.4",
     "pandas>=2.3.3",
     "pdfplumber>=0.11.8",
@@ -16,4 +20,9 @@ dependencies = [
     "python-bidi>=0.6.7",
     "python-dotenv>=1.2.1",
     "ruamel-yaml>=0.18.17",
+    "torch>=2.9.1",
+    "torchvision>=0.24.1",
 ]
+
+[[tool.uv.index]]
+url = "https://download.pytorch.org/whl/cu126"
