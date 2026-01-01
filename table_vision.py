@@ -18,7 +18,7 @@ def _():
     import pdfplumber
     from ruamel.yaml import YAML
 
-    YEAR = "1389"
+    YEAR = "1392"
 
     pdf = pdfplumber.open(rf"Data\PDF\{YEAR}.pdf")
 
@@ -110,6 +110,8 @@ def _(client, image_buffer, types):
     The header for "Consumption" is merged across two columns (92 and 93); ensure the values are assigned to the correct year.
 
     Do not translate the Persian text into English; keep all text in Persian.
+
+    **IMPORTANT NOTE:** Pay close attention to numeral variations. The number 4 may appear as ۴ or ٤, and the number 6 may appear as ۶ or ٦. Ensure these are identified correctly.
     """
 
     data = ""
@@ -141,7 +143,7 @@ def _(get_data, mo):
 
 
 @app.cell
-def _(Path, YEAR, data, datetime, page_number):
+def _(Path, YEAR, data, datetime, page_number, yaml):
     def save_data(event) -> None:
         global data
 
@@ -151,6 +153,26 @@ def _(Path, YEAR, data, datetime, page_number):
 
         with path.joinpath(f"{date_str}.yaml").open(mode="w", encoding="utf-8") as data_file:
             data_file.write(data)
+
+        for i, t in enumerate(yaml.load(data)):
+            directory = path.parent.joinpath(str(i))
+            directory.mkdir(exist_ok=True)
+            with directory.joinpath("settings.yaml").open(mode="w", encoding="utf-8") as setting_file:
+                yaml.dump(
+                    {
+                        "table_settings": "manual"
+                    },
+                    setting_file,
+                )
+            with directory.joinpath("metadata.yaml").open(mode="w", encoding="utf-8") as metadata_file:
+                yaml.dump(
+                    {
+                        "title": t["title"]
+                    },
+                    metadata_file,
+                )
+            with directory.joinpath("table.csv").open(mode="w", encoding="utf-8") as table_file:
+                table_file.write(t["data"])
     return (save_data,)
 
 
@@ -177,35 +199,6 @@ def _(data, image_buffer, mo, page_number, request_button, save_button):
             heights=(1, 5),
         )
     ])
-    return
-
-
-@app.cell
-def _(Path, YEAR, yaml):
-    for p in Path(rf"Data\Extracted_Tables\{YEAR}").iterdir():
-        if not p.stem.isdigit():
-            continue
-        response = sorted(list(p.joinpath("responses").iterdir()))[-1]
-        content = yaml.load(response)
-        for i, t in enumerate(content):
-            directory = p.joinpath(str(i))
-            directory.mkdir(exist_ok=True)
-            with directory.joinpath("settings.yaml").open(mode="w", encoding="utf-8") as setting_file:
-                yaml.dump(
-                    {
-                        "table_settings": "manual"
-                    },
-                    setting_file,
-                )
-            with directory.joinpath("metadata.yaml").open(mode="w", encoding="utf-8") as metadata_file:
-                yaml.dump(
-                    {
-                        "title": t["title"]
-                    },
-                    metadata_file,
-                )
-            with directory.joinpath("table.csv").open(mode="w", encoding="utf-8") as table_file:
-                table_file.write(t["data"])
     return
 
 

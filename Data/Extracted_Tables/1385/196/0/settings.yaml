@@ -3,10 +3,7 @@ table_settings:
   horizontal_strategy: lines
   explicit_horizontal_lines:
     - 154
-  explicit_vertical_lines:
-    - 50
-    - 432
   snap_x_tolerance: 10
-  edge_min_length: 40
+  edge_min_length: 45
   edge_min_length_prefilter: 10
   intersection_tolerance: 20
