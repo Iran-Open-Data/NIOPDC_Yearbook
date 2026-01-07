@@ -169,7 +169,7 @@ def _(save_data):
 
 @app.cell
 def _(page_number, pdf):
-    get_display(pdf.pages[page_number.value].extract_text())
+    print(get_display(pdf.pages[page_number.value].extract_text()))
     return
 
 
@@ -178,13 +178,13 @@ def _(top):
     table_settings = {
         "vertical_strategy": "lines",
         "horizontal_strategy": "lines",
-        "explicit_horizontal_lines": [int(top+3)],
+        "explicit_horizontal_lines": [int(top+5)],
         # "explicit_vertical_lines": [50, int(pdf.pages[page_number.value].width-55)],
         "snap_x_tolerance": 10,
         # "snap_y_tolerance": 6.5,
         "edge_min_length": 45,
-        "edge_min_length_prefilter": 10,
-        # "edge_min_length_prefilter": 100,
+        # "edge_min_length_prefilter": 10,
+        "edge_min_length_prefilter": 100,
         "intersection_tolerance": 20,
     }
     return (table_settings,)
@@ -319,6 +319,7 @@ def _(df):
                 checks.append("✅")
                 try:
                     check_df[col] = check_df[col].str.replace("[،, ]", "", regex=True).replace("-", "0").astype(float)
+                    checks.append("✅")
                 except Exception as e:
                     print(e)
                     checks.append("❌")
@@ -331,10 +332,10 @@ def _(df):
                 continue
             if check_df[col].iloc[-1] == 0:
                 checks.append("✅")
-            elif abs(check_df[col].iloc[:-1].sum() / check_df[col].iloc[-1] - 1) < 1e4:
+            elif abs(check_df[col].iloc[:-1].sum() - check_df[col].iloc[-1]) < 10:
                 checks.append("✅")
             else:
-                checks.append("❌")
+                checks.append(f"❌ ({check_df[col].iloc[:-1].sum()} != {check_df[col].iloc[-1]})")
     return (checks,)
 
 

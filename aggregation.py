@@ -6,6 +6,7 @@ app = marimo.App(width="medium")
 
 @app.cell
 def _():
+    import marimo as mo
     from pathlib import Path
     import pandas as pd
 
@@ -13,20 +14,28 @@ def _():
 
 
     yaml = YAML()
-    return Path, pd, yaml
+    return Path, mo, pd, yaml
 
 
 @app.cell
-def _(Path):
-    year = 1392
-    # Petrol, Kerosene, Gasoil, Mazut
-    product = "Petrol"
+def _(mo):
+    year = mo.ui.dropdown(list(range(1384, 1396)) + [1397, 1399], value=1399)
+    return (year,)
 
-    year_dir = Path("Data", "Extracted_Tables", str(year))
+
+@app.cell
+def _(mo):
+    product = mo.ui.dropdown(["Petrol", "Kerosene", "Gasoil", "Mazut"], "Petrol")
+    return (product,)
+
+
+@app.cell
+def _(Path, product, year):
+    year_dir = Path("Data", "Extracted_Tables", str(year.value))
     output_dir = Path("Data", "Output")
     output_dir.mkdir(exist_ok=True, parents=True)
-    output_path = output_dir.joinpath(f"{year}_{product}.csv")
-    return output_dir, output_path, product, year, year_dir
+    output_path = output_dir.joinpath(f"{year.value}_{product.value}.csv")
+    return output_dir, output_path, year_dir
 
 
 @app.cell
@@ -120,7 +129,7 @@ def _():
 def _(metadatat, pd, product, product_mapping):
     df = pd.DataFrame.from_dict(metadatat, orient="index", columns=["Province", "Product"])
     df["Product"] = df["Product"].map(product_mapping)
-    locations = df.reset_index().set_index(["Province", "Product"])["index"].unstack()[product]
+    locations = df.reset_index().set_index(["Province", "Product"])["index"].unstack()[product.value]
     return (locations,)
 
 
@@ -173,11 +182,11 @@ def _(check_dividers, locations, pd, year_dir):
                 .replace("-", "0")
                 .astype(float)
             )
-        # for col in ["Previous_Year", "Report_Year", "Dollar_Value", "Rial_Value"]:
-        for col in ["Previous_Year", "Report_Year"]:
+        for col in ["Previous_Year", "Report_Year", "Dollar_Value", "Rial_Value"]:
+        # for col in ["Previous_Year", "Report_Year"]:
             if table[col].iloc[-1] == 0:
                 pass
-            elif abs(table[col].iloc[:-1].sum() / table[col].iloc[-1] - 1) < 0.01:
+            elif abs(table[col].iloc[:-1].sum() - table[col].iloc[-1]) < 10:
                 pass
             else:
                 raise ValueError(page, index, col)
@@ -206,8 +215,8 @@ def _(check_dividers, locations, pd, year_dir):
 
 
 @app.cell
-def _():
-    # table["Dollar_Value"] / table["Report_Year"]
+def _(mo, product, year):
+    mo.hstack([year, product], align="start", justify="start")
     return
 
 
@@ -215,8 +224,8 @@ def _():
 def _(output_path, pd, product, tables, year):
     (
         pd.concat(tables)
-        .rename(columns={"Previous_Year": year-1, "Report_Year": year})
-        .assign(Product=product, Report_Year=year)
+        .rename(columns={"Previous_Year": year.value-1, "Report_Year": year.value})
+        .assign(Product=product.value, Report_Year=year.value)
         .set_index(["Report_Year", "Product", "Province", "Area"])
         .rename_axis(columns="Year")
         .stack(future_stack=True)
@@ -224,6 +233,37 @@ def _(output_path, pd, product, tables, year):
         .reset_index()
         .to_csv(output_path, index=False)
     )
+    return
+
+
+@app.cell
+def _(
+    area_mapping,
+    clean_farsi_text,
+    output_dir,
+    pd,
+    product,
+    province_mapping,
+):
+    concat_table = (
+        pd.concat(pd.read_csv(f) for f in output_dir.glob(f"*{product.value}*"))
+        .assign(
+            Province_Code = lambda df: clean_farsi_text(df["Province"]).map(province_mapping),
+            Area_Name = lambda df: clean_farsi_text(df["Area"]).replace(area_mapping),
+        )
+    )
+    (
+        concat_table.sort_values("Report_Year")
+        .drop_duplicates(["Area_Name", "Year"], keep="last")
+        .pivot(index=["Province_Code", "Area_Name"], columns="Year", values="Value")
+        .to_excel("petrol.xlsx", merge_cells=False)
+    )
+    return (concat_table,)
+
+
+@app.cell
+def _(concat_table):
+    concat_table
     return
 
 
@@ -363,31 +403,6 @@ def _():
         "یزد": 21
     }
     return (province_mapping,)
-
-
-@app.cell
-def _(
-    area_mapping,
-    clean_farsi_text,
-    output_dir,
-    pd,
-    product,
-    province_mapping,
-):
-    concat_table = (
-        pd.concat(pd.read_csv(f) for f in output_dir.glob(f"*{product}*"))
-        .assign(
-            Province = lambda df: clean_farsi_text(df["Province"]).map(province_mapping),
-            Area = lambda df: clean_farsi_text(df["Area"]).replace(area_mapping),
-        )
-    )
-    (
-        concat_table.sort_values("Report_Year")
-        .drop_duplicates(["Area", "Year"], keep="last")
-        .pivot(index=["Province", "Area"], columns="Year", values="Value")
-        .to_excel("petrol.xlsx", merge_cells=False)
-    )
-    return (concat_table,)
 
 
 @app.cell
@@ -934,30 +949,6 @@ def _():
         "ﺭﻭﺩﺳﺮ": "rudsar",
     }
     return (area_mapping,)
-
-
-@app.cell
-def _(area_mapping, concat_table):
-    (
-        concat_table["Area"]
-        .drop_duplicates()
-        .loc[lambda s: s.isin(list(area_mapping) + list(area_mapping.values())).eq(False)]
-        .iloc[:30].to_list()
-    )
-    return
-
-
-@app.cell
-def _():
-    for c in "ﺗﺒﺮﻳﺰ":
-        print(c, ord(c))
-    return
-
-
-@app.cell
-def _(concat_table):
-    concat_table
-    return
 
 
 if __name__ == "__main__":

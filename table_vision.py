@@ -18,7 +18,7 @@ def _():
     import pdfplumber
     from ruamel.yaml import YAML
 
-    YEAR = "1392"
+    YEAR = "1399"
 
     pdf = pdfplumber.open(rf"Data\PDF\{YEAR}.pdf")
 
